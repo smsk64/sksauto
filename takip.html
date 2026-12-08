@@ -33,7 +33,7 @@
   .in:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,91,253,.15)}
   .sn{width:60px;text-align:right}
   .cift{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  #ekleForm{flex:1;min-width:420px;display:grid;grid-template-columns:1.2fr 2fr 90px auto;gap:6px;align-items:center}
+  #ekleForm{flex:1;min-width:460px;display:grid;grid-template-columns:1.1fr 1.8fr 1fr 80px auto;gap:6px;align-items:center}
   .arama{display:flex;align-items:center;gap:6px;min-width:260px;flex:0 1 340px}
   .arama .in{flex:1}
   #say{color:var(--mut);font-size:11px;white-space:nowrap;min-width:38px;text-align:right}
@@ -50,6 +50,7 @@
   textarea.g{height:33px;font-size:11.5px;line-height:1.25;resize:none;overflow:hidden;display:block}
   input.g{height:26px;font-size:12px}
   input.g.n{text-align:right;padding:2px 4px}
+  input.g.bar{font-size:11px;padding:2px 4px;letter-spacing:-.1px}
   .g:hover{background:#f4f5f7}.g:focus{background:#fff;border-color:var(--acc);outline:none}
   .g::placeholder{color:#b0b7c3}
   input[type=number].g{-moz-appearance:textfield}
@@ -108,6 +109,7 @@
   <div id="ekleForm">
     <input class="in" id="nAd" placeholder="Kalem adı (ör. Dopadren)">
     <input class="in" id="nJen" placeholder="">
+    <input class="in" id="nBar" placeholder="Barkod (isteğe bağlı)">
     <input class="in" id="nMik" placeholder="Miktar">
     <button class="b p" id="ekle">Ekle</button>
   </div>
@@ -129,13 +131,13 @@
     <colgroup>
       <col style="width:24px"><col style="width:30px"><col style="width:30px"><col style="width:100px">
       <col style="width:15%"><col style="width:24%">
-      <col style="width:54px"><col style="width:46px"><col style="width:46px">
+      <col style="width:112px"><col style="width:54px"><col style="width:46px"><col style="width:46px">
       <col style="width:92px"><col><col style="width:86px">
     </colgroup>
     <thead><tr>
       <th class="c"><input type="checkbox" id="hepsiSec" title="Görünen tüm kalemleri seç / bırak" style="margin:0;accent-color:var(--acc)"></th>
       <th class="c" title="Stok koordinasyon taraması yapıldı">Tara</th><th class="c" title="Talepler yapıldı">Talep</th><th></th>
-      <th>Kalem adı</th><th id="thAlan">Jenerik adı</th><th>Miktar</th>
+      <th>Kalem adı</th><th id="thAlan">Jenerik adı</th><th title="Barkod doluysa arama barkodla yapılır">Barkod</th><th>Miktar</th>
       <th title="Bu kalem için min teklif (boş = varsayılan)">Min</th><th title="Bu kalem için max teklif (boş = varsayılan)">Max</th>
       <th>İlerleme</th><th>Durum</th><th></th>
     </tr></thead>
@@ -189,7 +191,7 @@ document.addEventListener('keydown', (e) => {
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let S = null, imzaListe = '', acikAyar = {};
 const imzalar = {};
-const KOLON = 12;
+const KOLON = 13;
 const secili = new Set();
 
 function mesaj(m, t) { $('durum').textContent = m || ''; $('durum').className = t || ''; }
@@ -280,7 +282,7 @@ function aramaUygula() {
   S.kalemler.forEach((k) => {
     const tr = document.querySelector(`tr[data-id="${k.id}"]`);
     if (!tr) return;
-    const hay = kat([k.ad, jenerikDeger(k), k.miktar, k.durum, k.tarandi ? 'tarandi' : '', k.talepYapildi ? 'talep yapildi' : ''].join(' '));
+    const hay = kat([k.ad, jenerikDeger(k), k.barkod, k.miktar, k.durum, k.tarandi ? 'tarandi' : '', k.talepYapildi ? 'talep yapildi' : ''].join(' '));
     const ok = parcalar.every((p) => hay.includes(p));
     tr.style.display = ok ? '' : 'none';
     tr.classList.toggle('eslesen', !!q && ok);
@@ -315,6 +317,7 @@ function ciz(zorla) {
         <td class="act1"></td>
         <td><textarea class="g" rows="2" data-f="ad" placeholder="Kalem adı">${esc(k.ad)}</textarea></td>
         <td><textarea class="g" rows="2" data-f="${ALAN}" placeholder="${ALAN_ETIKET}">${esc(jenerikDeger(k))}</textarea></td>
+        <td><input class="g bar" data-f="barkod" value="${esc(k.barkod || '')}" placeholder="barkod" title="Barkod doluysa arama barkodla yapılır"></td>
         <td><input class="g n" data-f="miktar" value="${esc(k.miktar)}" placeholder="-"></td>
         ${['min', 'max'].map((n) => `<td><input class="g n" type="number" data-ka="${n}" value="${esc((k.ayar || {})[n] || '')}" placeholder="${esc(S.botAyar[n])}"></td>`).join('')}
         <td class="ilr"></td><td class="drm"></td><td class="act2"></td>
@@ -324,7 +327,7 @@ function ciz(zorla) {
   S.kalemler.forEach((k) => {
     const tr = document.querySelector(`tr[data-id="${k.id}"]`);
     if (!tr) return;
-    const imza = [k.aktif, k.sayfa, k.toplamSayfa, k.teklif, k.sonTeklifSayfa, k.durum, k.talepYapildi, k.tarandi, k.ad, JSON.stringify(k.ayar || {}), k.sekmeAcik].join('|');
+    const imza = [k.aktif, k.sayfa, k.toplamSayfa, k.teklif, k.sonTeklifSayfa, k.durum, k.talepYapildi, k.tarandi, k.ad, k.barkod, JSON.stringify(k.ayar || {}), k.sekmeAcik].join('|');
     if (imzalar[k.id] === imza) return;
     imzalar[k.id] = imza;
     tr.querySelector('.ilr').innerHTML = ilerleme(k);
@@ -337,7 +340,7 @@ function ciz(zorla) {
     tr.querySelector('.act2').innerHTML = butonlar2(k);
     tr.querySelector('[data-f="tarandi"]').checked = !!k.tarandi;
     tr.querySelector('[data-f="talepYapildi"]').checked = !!k.talepYapildi;
-    [['ad', k.ad || ''], [ALAN, jenerikDeger(k)], ['miktar', k.miktar || '']].forEach(([f, v]) => {
+    [['ad', k.ad || ''], [ALAN, jenerikDeger(k)], ['barkod', k.barkod || ''], ['miktar', k.miktar || '']].forEach(([f, v]) => {
       const el = tr.querySelector(`[data-f="${f}"]`);
       if (el && document.activeElement !== el && el.value !== v) el.value = v;
     });
@@ -452,14 +455,19 @@ $('govde').addEventListener('click', async (e) => {
 });
 
 $('ekle').onclick = async () => {
-  const ad = $('nAd').value.trim(), deger = $('nJen').value.trim();
-  if (!ad && !deger) { mesaj('Kalem adı veya ' + ALAN_ETIKET.toLowerCase() + ' yaz.', 'hata'); return; }
-  const o = { ad: ad || deger, miktar: $('nMik').value };
+  const ad = $('nAd').value.trim(), deger = $('nJen').value.trim(), barkod = $('nBar').value.trim();
+  if (!ad && !deger && !barkod) { mesaj('Kalem adı, ' + ALAN_ETIKET.toLowerCase() + ' veya barkod yaz.', 'hata'); return; }
+  const o = { ad: ad || deger || barkod, miktar: $('nMik').value, barkod };
   o[ALAN] = deger;
   let r = await api.al('takip:ekle', o, false, TUR);
   if (!r.ok && r.cesit === 'ad') {
     $('ara').value = r.ad; await yukleVeri(true);
     mesaj('Bu kalem zaten listede: "' + r.ad + '" (aşağıda gösterildi). Mükerrer kayıt eklenmedi.', 'hata');
+    return;
+  }
+  if (!r.ok && r.cesit === 'barkod') {
+    $('ara').value = barkod; await yukleVeri(true);
+    mesaj('Bu barkod zaten "' + r.ad + '" kaleminde kayıtlı (aşağıda gösterildi). Mükerrer kayıt eklenmedi.', 'hata');
     return;
   }
   if (!r.ok && r.cesit === 'anahtar') {
@@ -471,7 +479,7 @@ $('ekle').onclick = async () => {
     r = await api.al('takip:ekle', o, true, TUR);
   }
   if (!r.ok) { mesaj('Eklenemedi.', 'hata'); return; }
-  ['nAd', 'nJen', 'nMik'].forEach((i) => { $(i).value = ''; });
+  ['nAd', 'nJen', 'nBar', 'nMik'].forEach((i) => { $(i).value = ''; });
   $('ara').value = '';
   mesaj('Kalem eklendi.', 'ok');
   yukleVeri(true);
