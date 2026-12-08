@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>Takip</title>
 <style>
-  :root{--ink:#1d2330;--mut:#667085;--line:#e4e7ec;--acc:#3b5bfd;--accd:#2f49d1;--bg:#f4f5f7;--red:#e5484d;--grn:#067647}
+  :root{--tur:#3b5bfd;--ink:#1d2330;--mut:#667085;--line:#e4e7ec;--acc:#3b5bfd;--accd:#2f49d1;--bg:#f4f5f7;--red:#e5484d;--grn:#067647}
   *{box-sizing:border-box}
   html,body{margin:0}
   body{font:12px/1.3 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;height:100vh;overflow:hidden}
   header{background:#16181d;color:#e8eaf0;padding:8px 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  header h1{font-size:14px;margin:0 6px 0 0;font-weight:600}
+  header h1{font-size:14px;margin:0 6px 0 0;font-weight:600;padding:3px 10px;border-radius:7px;background:var(--tur);color:#fff}
   .sp{flex:1}
   button{font:inherit;cursor:pointer}
   .b{height:26px;padding:0 10px;border:0;border-radius:7px;background:#2b2f38;color:#e8eaf0;white-space:nowrap;font-size:12px}
@@ -84,7 +84,7 @@
 </head>
 <body>
 <header>
-  <h1>Takip</h1>
+  <h1 id="baslik">Takip</h1>
   <button class="b" id="bayarBtn">Bot ayarları ▾</button>
   <label><input type="checkbox" id="oto"> Hata olunca otomatik yeniden başlat</label>
   <label>en fazla <input type="number" id="maxY" min="0"> kez</label>
@@ -107,12 +107,12 @@
 <div class="kart cift">
   <div id="ekleForm">
     <input class="in" id="nAd" placeholder="Kalem adı (ör. Dopadren)">
-    <input class="in" id="nJen" placeholder="Jenerik / Taşınır adı">
+    <input class="in" id="nJen" placeholder="">
     <input class="in" id="nMik" placeholder="Miktar">
     <button class="b p" id="ekle">Ekle</button>
   </div>
   <div class="arama">
-    <input class="in" id="ara" type="text" placeholder="Listede ara: kalem, jenerik, miktar, durum (Ctrl+F)" spellcheck="false">
+    <input class="in" id="ara" type="text" placeholder="Listede ara: kalem, ad, miktar, durum (Ctrl+F)" spellcheck="false">
     <span id="say"></span>
     <button class="b l" id="araTemiz" title="Aramayı temizle (Esc)">✕</button>
   </div>
@@ -135,7 +135,7 @@
     <thead><tr>
       <th class="c"><input type="checkbox" id="hepsiSec" title="Görünen tüm kalemleri seç / bırak" style="margin:0;accent-color:var(--acc)"></th>
       <th class="c" title="Stok koordinasyon taraması yapıldı">Tara</th><th class="c" title="Talepler yapıldı">Talep</th><th></th>
-      <th>Kalem adı</th><th>Jenerik / Taşınır adı</th><th>Miktar</th>
+      <th>Kalem adı</th><th id="thAlan">Jenerik adı</th><th>Miktar</th>
       <th title="Bu kalem için min teklif (boş = varsayılan)">Min</th><th title="Bu kalem için max teklif (boş = varsayılan)">Max</th>
       <th>İlerleme</th><th>Durum</th><th></th>
     </tr></thead>
@@ -149,6 +149,17 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+
+// Bu pencere hangi takip? (?tur=ilac | ?tur=sarf)
+const TUR = new URLSearchParams(location.search).get('tur') === 'sarf' ? 'sarf' : 'ilac';
+const ALAN = TUR === 'sarf' ? 'tasinir' : 'jenerik';                       // satırda düzenlenen ve aramada kullanılan alan
+const ALAN_ETIKET = TUR === 'sarf' ? 'Taşınır adı' : 'Jenerik adı';
+const ALAN_IPUCU = TUR === 'sarf' ? 'Taşınır adı (stok koordinasyonda Malzeme adı alanına yazılır)' : 'Jenerik adı (stok koordinasyonda Jenerik adı alanına yazılır)';
+document.title = (TUR === 'sarf' ? 'Sarf' : 'İlaç') + ' Takip';
+document.documentElement.style.setProperty('--tur', TUR === 'sarf' ? '#0f766e' : '#3b5bfd');
+$('baslik').textContent = (TUR === 'sarf' ? 'Sarf' : 'İlaç') + ' Takip';
+$('thAlan').textContent = ALAN_ETIKET;
+$('nJen').placeholder = ALAN_IPUCU;
 
 // Uygulama içi onay kutusu (yerel confirm() kullanılmaz: kapanınca sayfadaki giriş kutuları kilitleniyordu)
 let mdlSonuc = null, mdlOnceki = null;
@@ -257,7 +268,7 @@ function ayarSatiri(k) {
     <span style="color:var(--mut);font-size:11px">Boş bırakılan alan varsayılanı kullanır.</span></div></td></tr>`;
 }
 
-function jenerikDeger(k) { return k.jenerik || k.tasinir || ''; }
+function jenerikDeger(k) { return k[ALAN] || ''; }
 
 // ---- arama ----
 const kat = (v) => String(v == null ? '' : v).toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/\s+/g, ' ');
@@ -303,7 +314,7 @@ function ciz(zorla) {
         <td class="c"><input type="checkbox" data-f="talepYapildi" ${k.talepYapildi ? 'checked' : ''}></td>
         <td class="act1"></td>
         <td><textarea class="g" rows="2" data-f="ad" placeholder="Kalem adı">${esc(k.ad)}</textarea></td>
-        <td><textarea class="g" rows="2" data-f="jenerik" placeholder="Jenerik / Taşınır adı">${esc(jenerikDeger(k))}</textarea></td>
+        <td><textarea class="g" rows="2" data-f="${ALAN}" placeholder="${ALAN_ETIKET}">${esc(jenerikDeger(k))}</textarea></td>
         <td><input class="g n" data-f="miktar" value="${esc(k.miktar)}" placeholder="-"></td>
         ${['min', 'max'].map((n) => `<td><input class="g n" type="number" data-ka="${n}" value="${esc((k.ayar || {})[n] || '')}" placeholder="${esc(S.botAyar[n])}"></td>`).join('')}
         <td class="ilr"></td><td class="drm"></td><td class="act2"></td>
@@ -326,7 +337,7 @@ function ciz(zorla) {
     tr.querySelector('.act2').innerHTML = butonlar2(k);
     tr.querySelector('[data-f="tarandi"]').checked = !!k.tarandi;
     tr.querySelector('[data-f="talepYapildi"]').checked = !!k.talepYapildi;
-    [['ad', k.ad || ''], ['jenerik', jenerikDeger(k)], ['miktar', k.miktar || '']].forEach(([f, v]) => {
+    [['ad', k.ad || ''], [ALAN, jenerikDeger(k)], ['miktar', k.miktar || '']].forEach(([f, v]) => {
       const el = tr.querySelector(`[data-f="${f}"]`);
       if (el && document.activeElement !== el && el.value !== v) el.value = v;
     });
@@ -340,7 +351,7 @@ function ciz(zorla) {
 }
 
 async function yukleVeri(zorla) {
-  try { S = await api.al('takip:oku'); } catch (e) { return; }
+  try { S = await api.al('takip:oku', TUR); } catch (e) { return; }
   if (!$('botAlan').children.length) botCiz();
   ciz(zorla);
 }
@@ -398,7 +409,7 @@ $('govde').addEventListener('change', async (e) => {
   if (t.dataset.f) {
     const deger = t.type === 'checkbox' ? t.checked : t.value;
     await api.al('takip:guncelle', id, t.dataset.f, deger);
-    if (k) { k[t.dataset.f] = deger; if (t.dataset.f === 'jenerik') k.tasinir = deger; }
+    if (k) k[t.dataset.f] = deger;
   } else if (t.dataset.ka || t.dataset.kh) {
     const o = {};
     if (t.dataset.kh) o.hastaneTek = t.value; else o[t.dataset.ka] = t.value;
@@ -441,22 +452,23 @@ $('govde').addEventListener('click', async (e) => {
 });
 
 $('ekle').onclick = async () => {
-  const ad = $('nAd').value.trim(), jen = $('nJen').value.trim();
-  if (!ad && !jen) { mesaj('Kalem adı veya jenerik / taşınır adı yaz.', 'hata'); return; }
-  const o = { ad: ad || jen, jenerik: jen, miktar: $('nMik').value };
-  let r = await api.al('takip:ekle', o, false);
-  if (!r.ok && r.tur === 'ad') {
+  const ad = $('nAd').value.trim(), deger = $('nJen').value.trim();
+  if (!ad && !deger) { mesaj('Kalem adı veya ' + ALAN_ETIKET.toLowerCase() + ' yaz.', 'hata'); return; }
+  const o = { ad: ad || deger, miktar: $('nMik').value };
+  o[ALAN] = deger;
+  let r = await api.al('takip:ekle', o, false, TUR);
+  if (!r.ok && r.cesit === 'ad') {
     $('ara').value = r.ad; await yukleVeri(true);
     mesaj('Bu kalem zaten listede: "' + r.ad + '" (aşağıda gösterildi). Mükerrer kayıt eklenmedi.', 'hata');
     return;
   }
-  if (!r.ok && r.tur === 'jenerik') {
-    $('ara').value = jen; await yukleVeri(true);
-    if (!(await onay('Aynı jenerik / taşınır adıyla kayıtlı bir kalem var: "' + r.ad + '".\n\nYine de yeni kalem olarak eklensin mi?', 'Yine de ekle'))) {
-      mesaj('Eklenmedi: aynı jenerik adı "' + r.ad + '" kaleminde mevcut.', 'hata');
+  if (!r.ok && r.cesit === 'anahtar') {
+    $('ara').value = deger; await yukleVeri(true);
+    if (!(await onay('Aynı ' + ALAN_ETIKET.toLowerCase() + ' ile kayıtlı bir kalem var: "' + r.ad + '".\n\nYine de yeni kalem olarak eklensin mi?', 'Yine de ekle'))) {
+      mesaj('Eklenmedi: aynı ' + ALAN_ETIKET.toLowerCase() + ' "' + r.ad + '" kaleminde mevcut.', 'hata');
       return;
     }
-    r = await api.al('takip:ekle', o, true);
+    r = await api.al('takip:ekle', o, true, TUR);
   }
   if (!r.ok) { mesaj('Eklenemedi.', 'hata'); return; }
   ['nAd', 'nJen', 'nMik'].forEach((i) => { $(i).value = ''; });
@@ -475,7 +487,7 @@ $('bayarBtn').onclick = () => {
 $('botAlan').addEventListener('change', async () => {
   const o = { hastaneTek: $('bHastane').checked };
   $('botAlan').querySelectorAll('[data-b]').forEach((i) => { o[i.dataset.b] = i.value; });
-  S.botAyar = await api.al('takip:botayar', o);
+  S.botAyar = await api.al('takip:botayar', o, TUR);
   mesaj('Bot ayarları kaydedildi.', 'ok');
   ciz(true);
 });
@@ -484,7 +496,7 @@ $('oto').onchange = genel;
 $('maxY').onchange = genel;
 
 $('excel').onclick = async () => {
-  const r = await api.al('takip:excel');
+  const r = await api.al('takip:excel', TUR);
   if (r.ok) mesaj('Excel kaydedildi: ' + r.yol, 'ok'); else if (!r.iptal) mesaj('Excel kaydedilemedi: ' + r.hata, 'hata');
 };
 $('sablon').onclick = async () => {
@@ -493,7 +505,7 @@ $('sablon').onclick = async () => {
   else if (!r.iptal) mesaj('Şablon kaydedilemedi: ' + r.hata, 'hata');
 };
 $('excelyukle').onclick = async () => {
-  const r = await api.al('takip:excelyukle');
+  const r = await api.al('takip:excelyukle', TUR);
   if (r.ok) { mesaj('Excel içe aktarıldı: ' + r.eklenen + ' yeni kalem eklendi, ' + r.guncellenen + ' kalem güncellendi.', 'ok'); yukleVeri(true); }
   else if (!r.iptal) mesaj(r.hata || 'İçe aktarılamadı', 'hata');
 };
