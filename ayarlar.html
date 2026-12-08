@@ -68,7 +68,9 @@
 
   <h2>Başlangıç</h2>
   <label class="tik"><input id="tbas" type="checkbox">
-    <span><b>Açılışta Takip ekranını da aç</b><small>Uygulama açılınca Takip penceresi ilk olarak karşına gelir.</small></span></label>
+    <span><b>Açılışta İlaç Takip ekranını aç</b><small>Uygulama açılınca İlaç Takip penceresi ilk olarak karşına gelir.</small></span></label>
+  <label class="tik"><input id="sbas" type="checkbox">
+    <span><b>Açılışta Sarf Takip ekranını aç</b><small>Uygulama açılınca Sarf Takip penceresi de açılır.</small></span></label>
 
   <div class="yol" id="yol"></div>
 </main>
@@ -91,6 +93,7 @@ async function yukle() {
   $('bas').checked = r.baslangic;
   $('yeni').checked = r.yeniSekme;
   $('tbas').checked = r.takipBaslangic;
+  $('sbas').checked = r.sarfBaslangic;
   hasPass = r.hasPass;
   $('pw').placeholder = r.hasPass ? '●●●●●●●● kayıtlı' : 'parola';
   $('pwsil').style.display = r.hasPass ? 'inline' : 'none';
@@ -101,7 +104,7 @@ async function yukle() {
 function topla(ekstra) {
   return Object.assign({
     user: $('us').value, pass: $('pw').value, auto: $('oto').checked,
-    url: $('url').value, baslangic: $('bas').checked, yeniSekme: $('yeni').checked, takipBaslangic: $('tbas').checked
+    url: $('url').value, baslangic: $('bas').checked, yeniSekme: $('yeni').checked, takipBaslangic: $('tbas').checked, sarfBaslangic: $('sbas').checked
   }, ekstra || {});
 }
 
