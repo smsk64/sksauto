@@ -59,6 +59,7 @@
   .ilr b{font-size:13px;line-height:1.1;display:block}.ilr small{display:block;color:var(--mut);font-size:10px;line-height:1.15}
   .drm{color:var(--mut);font-size:11px;line-height:1.25}
   .drm div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .drm.uyar{color:#b45309}
   .drm.cal{color:var(--acc)}.drm.hat{color:var(--red)}.drm.tam{color:var(--grn)}
   .act1{white-space:nowrap}
   .act2{white-space:nowrap;text-align:right}
@@ -89,6 +90,7 @@
   <button class="b" id="bayarBtn">Bot ayarları ▾</button>
   <label><input type="checkbox" id="oto"> Hata olunca otomatik yeniden başlat</label>
   <label>en fazla <input type="number" id="maxY" min="0"> kez</label>
+  <label title="Arama sonucu gelmezse (site dönüyorsa) kaç dakika beklensin, sonra kaç kez aramayı yeniden denesin">Arama bekleme <input type="number" id="aramaDk" min="1"> dk, <input type="number" id="aramaDen" min="0"> deneme</label>
   <span class="sp"></span>
   <button class="b" id="excel" title="Listeyi senin Excel şablonunda kaydeder">Excel'e aktar</button>
   <button class="b" id="sablon" title="Boş Excel şablonunu indir, doldur, sonra 'Excel'den içe aktar' ile yükle">Şablonu indir</button>
@@ -236,6 +238,7 @@ function botCiz() {
 }
 
 function asamaSinif(k) {
+  if (/^Arama sonuçlanmadı|site (henüz )?yanıt vermedi|tekrar aranacak|yeniden başlatılıyor/.test(k.durum || '')) return 'uyar';
   if (k.aktif) return 'cal';
   if (/^Hata|hata/.test(k.durum)) return 'hat';
   if (/^Tamamlandı|^Tarandı/.test(k.durum)) return 'tam';
@@ -306,6 +309,8 @@ document.addEventListener('keydown', (e) => {
 function ciz(zorla) {
   $('oto').checked = S.otoYeniden;
   if (document.activeElement !== $('maxY')) $('maxY').value = S.maxYeniden;
+  if (document.activeElement !== $('aramaDk')) $('aramaDk').value = S.aramaBeklemeDk;
+  if (document.activeElement !== $('aramaDen')) $('aramaDen').value = S.aramaDeneme;
   const liste = S.kalemler.map((k) => k.id + (acikAyar[k.id] ? 'a' : '')).join(',');
   if (zorla || liste !== imzaListe) {
     imzaListe = liste;
@@ -499,9 +504,11 @@ $('botAlan').addEventListener('change', async () => {
   mesaj('Bot ayarları kaydedildi.', 'ok');
   ciz(true);
 });
-const genel = () => api.al('takip:genel', { otoYeniden: $('oto').checked, maxYeniden: $('maxY').value });
+const genel = () => api.al('takip:genel', { otoYeniden: $('oto').checked, maxYeniden: $('maxY').value, aramaBeklemeDk: $('aramaDk').value, aramaDeneme: $('aramaDen').value });
 $('oto').onchange = genel;
 $('maxY').onchange = genel;
+$('aramaDk').onchange = genel;
+$('aramaDen').onchange = genel;
 
 $('excel').onclick = async () => {
   const r = await api.al('takip:excel', TUR);
