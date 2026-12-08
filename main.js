@@ -165,7 +165,7 @@ const VARSAYILAN_CFG = () => ({
   nextId: 5, active: 1,
   tabs: [1, 2, 3, 4].map((n) => ({ id: n, name: String(n), url: '', zoom: 1 })),
   giris: { user: '', pass: '', auto: false },
-  ayar: { url: '', baslangic: false, yeniSekme: false, takipBaslangic: true }
+  ayar: { url: '', baslangic: false, yeniSekme: false, takipBaslangic: true, sarfBaslangic: false }
 });
 function cfgOku(f) { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 function cfgDuzenle(c) {
@@ -177,7 +177,7 @@ function cfgDuzenle(c) {
   }
   c.tabs.forEach((t) => { delete t.user; delete t.pass; delete t.auto; });
   c.giris = Object.assign({ user: '', pass: '', auto: false }, c.giris);
-  c.ayar = Object.assign({ url: '', baslangic: false, yeniSekme: false, takipBaslangic: true }, c.ayar || {});
+  c.ayar = Object.assign({ url: '', baslangic: false, yeniSekme: false, takipBaslangic: true, sarfBaslangic: false }, c.ayar || {});
   if (!c.nextId) c.nextId = Math.max(0, ...c.tabs.map((t) => t.id)) + 1;
   return c;
 }
@@ -666,7 +666,8 @@ function pencereAc() {
     layout(); push();
     if (!takipAcildi) {
       takipAcildi = true;
-      if (cfg.ayar.takipBaslangic) setTimeout(() => { try { takip.pencereAc(); } catch (err) {} }, 500);
+      if (cfg.ayar.takipBaslangic) setTimeout(() => { try { takip.pencereAc('ilac'); } catch (err) {} }, 500);
+      if (cfg.ayar.sarfBaslangic) setTimeout(() => { try { takip.pencereAc('sarf'); } catch (err) {} }, 700);
     }
   });
   dlog(null, 'UYGULAMA', 'başladı, sekme sayısı ' + cfg.tabs.length);
@@ -770,6 +771,7 @@ ipcMain.handle('ayar:oku', () => ({
   baslangic: !!cfg.ayar.baslangic,
   yeniSekme: !!cfg.ayar.yeniSekme,
   takipBaslangic: !!cfg.ayar.takipBaslangic,
+  sarfBaslangic: !!cfg.ayar.sarfBaslangic,
   veri: path.dirname(CFG)
 }));
 ipcMain.handle('ayar:kaydet', (e, o) => {
@@ -782,6 +784,7 @@ ipcMain.handle('ayar:kaydet', (e, o) => {
   cfg.ayar.baslangic = !!o.baslangic;
   cfg.ayar.yeniSekme = !!o.yeniSekme;
   cfg.ayar.takipBaslangic = !!o.takipBaslangic;
+  cfg.ayar.sarfBaslangic = !!o.sarfBaslangic;
   try { if (fs.existsSync(CFG)) fs.copyFileSync(CFG, CFG + '.bak'); } catch (err) {}
   const ok = cfgKaydet();
   let dogru = false;
