@@ -2,9 +2,8 @@
 // Takip ekranı: kalem listesi, otomatik arama + bot başlatma, hata sonrası kaldığı sayfadan devam,
 // masaüstüne hata logu, Excel çıktısı, tek dosya yedek/geri yükleme.
 const TARAMA_URL = 'https://stokkoordinasyon.saglik.gov.tr/islemler/TalepciSorgulama.aspx';
-const SONUC_MAX = 6 * 60 * 1000;       // arama sonucu için azami bekleme
 const YENIDEN_BEKLEME = 20000;         // hata sonrası sekme yeniden açılmadan önce bekleme
-const AKTIF_ASAMALAR = ['form', 'sonuc', 'bot'];
+const AKTIF_ASAMALAR = ['form', 'sonuc', 'bot', 'yenidenArama'];
 
 module.exports = function (ctx) {
   const { app, dialog, BrowserWindow, ipcMain, shell, fs, path } = ctx;
@@ -22,7 +21,8 @@ module.exports = function (ctx) {
       surum: 1, sonId: 0, kalemler: [],
       botAyar: { yuzde: 50, min: 10, max: 50, adim: 5, gun: 180, hastaneTek: true, maxTeklif: 9999, maxSayfa: 9999, adimMs: 250, gecisSn: 600, deneme: 5 },
       botAyarSarf: { yuzde: 50, min: 10, max: 50, adim: 5, gun: 180, hastaneTek: true, maxTeklif: 9999, maxSayfa: 9999, adimMs: 250, gecisSn: 600, deneme: 5 },
-      otoYeniden: true, maxYeniden: 8
+      otoYeniden: true, maxYeniden: 8,
+      aramaBeklemeDk: 4, aramaDeneme: 6      // arama sonucu için bekleme (dk) ve sonuçlanmazsa tekrar deneme sayısı
     };
   }
   function duzenle(t) {
@@ -175,6 +175,7 @@ module.exports = function (ctx) {
         if(g&&g.InCallback&&g.InCallback())busy=true;}
     }catch(e){}
     return {satir:rows,hazir:document.readyState==='complete',busy:busy,
+      grid:!!document.querySelector('[id*="ASPxGridViewStokFazlasi"]'),
       form:!!document.getElementById(${JSON.stringify(R + 'ASPxButtonAraSorgulama_I')}),
       marker:(function(){try{return sessionStorage.getItem('oto_form_tikladi');}catch(e){return null;}})()};
   })()`;
@@ -247,6 +248,7 @@ module.exports = function (ctx) {
     if (!k || !k.gorev) return;
     const g = k.gorev;
     if (!AKTIF_ASAMALAR.includes(g.asama)) return;
+    if (g.asama === 'yenidenArama') return;   // tekrar arama için bekleniyor
     let url = '';
     try { url = wc.getURL(); } catch (e) {}
     const talepci = /TalepciSorgulama\.aspx/i.test(url);
@@ -258,6 +260,11 @@ module.exports = function (ctx) {
         masaustuLog(tab, k, o);
         hataDonusu(k, tab, o.neden);
         return;
+      }
+      if (g.asama === 'sonuc') {
+        // Arama sonrası başka sayfaya yönlendirildik (oturum düşmüş olabilir): girişten sonra aramayı yeniden yap
+        g.asama = 'form'; g.formDeneme = 0; g.baslangic = Date.now(); g.yanitGeldi = 0; g.sonucMesgul = false; g.formMesgul = false;
+        ctx.dlog(tab.id, 'TAKİP', 'arama sonrası başka sayfaya yönlendirildi, arama yeniden yapılacak: ' + url);
       }
       let sifre = false;
       try { sifre = await wc.executeJavaScript("!!document.querySelector('input[type=password]')"); } catch (e) {}
@@ -273,7 +280,10 @@ module.exports = function (ctx) {
       return;
     }
     if (g.asama === 'form') formAdimi(k, tab, wc);
-    else sonucAdimi(k, tab, wc);
+    else {
+      if (g.asama === 'sonuc') g.yanitGeldi = (g.yanitGeldi || 0) + 1;   // arama sonrası sayfa yüklendi = site yanıt verdi
+      sonucAdimi(k, tab, wc);
+    }
   }
 
   async function formAdimi(k, tab, wc) {
@@ -286,6 +296,7 @@ module.exports = function (ctx) {
       try { marker = await wc.executeJavaScript("sessionStorage.getItem('oto_form_tikladi')"); } catch (e) {}
       if (marker && String(marker) === String(g.baslangic)) {
         g.asama = 'sonuc';
+        g.yanitGeldi = (g.yanitGeldi || 0) + 1;
         g.formMesgul = false;
         sonucAdimi(k, tab, wc);
         return;
@@ -316,32 +327,81 @@ module.exports = function (ctx) {
     }
   }
 
+  const dkSn = (ms) => { const sn = Math.round(ms / 1000); return Math.floor(sn / 60) + ' dk ' + (sn % 60) + ' sn'; };
+
+  // Arama sonuçlanmadı / başlamadı / sayfa hata verdi: bir süre bekleyip aramayı yeniden başlat
+  function aramaYenile(k, tab, sebep) {
+    const g = k.gorev;
+    if (!g) return;
+    g.aramaDeneme = (g.aramaDeneme || 0) + 1;
+    const azami = Math.max(0, Number(T.aramaDeneme) || 0);
+    if (g.aramaDeneme > azami) {
+      const neden = `Arama ${azami} denemede sonuçlanmadı (${sebep}) - site yanıt vermiyor`;
+      hataDurumu(k, neden);
+      masaustuLog(tab, k, { neden, sayfa: 0, toplam: 0, sonTeklifSayfa: k.sonTeklifSayfa, teklif: k.teklif, atlanan: k.atlanan, log: [] });
+      return;
+    }
+    const bekleSn = Math.min(120, 30 * g.aramaDeneme);
+    g.asama = 'yenidenArama';
+    durum(k, `Arama sonuçlanmadı (${sebep}). ${bekleSn} sn sonra tekrar aranacak (${g.aramaDeneme}/${azami})`);
+    ctx.dlog(tab.id, 'TAKİP', `"${k.ad}" arama sonuçlanmadı (${sebep}), ${bekleSn} sn sonra tekrar (${g.aramaDeneme}/${azami})`);
+    setTimeout(() => {
+      if (k.gorev !== g || g.asama !== 'yenidenArama') return;
+      const v = ctx.views[tab.id];
+      if (!v) return;
+      Object.assign(g, { asama: 'form', formDeneme: 0, formMesgul: false, sonucMesgul: false, yanitGeldi: 0, yonlendirme: 0, baslangic: Date.now() });
+      durum(k, `Arama yeniden başlatılıyor (${g.aramaDeneme}/${azami})...`);
+      try { v.webContents.executeJavaScript("try{sessionStorage.removeItem('oto_form_tikladi')}catch(e){}").catch(() => {}); } catch (e) {}
+      try { v.webContents.loadURL(TARAMA_URL); } catch (e) {}
+    }, bekleSn * 1000);
+  }
+
   async function sonucAdimi(k, tab, wc) {
     const g = k.gorev;
     if (!g || g.sonucMesgul) return;
     g.sonucMesgul = true;
     try {
-      durum(k, 'Arama sonucu bekleniyor...');
       const t0 = Date.now();
-      let sifir = 0, sonuc = '';
-      while (Date.now() - t0 < SONUC_MAX) {
-        if (k.gorev !== g || !AKTIF_ASAMALAR.includes(g.asama)) return;
+      const bekleMs = Math.max(1, Number(T.aramaBeklemeDk) || 4) * 60000;
+      let sifir = 0, mesguldu = false, sonuc = '';
+      durum(k, 'Arama sonucu bekleniyor...');
+      while (true) {
+        if (k.gorev !== g || g.asama !== 'sonuc') return;
         if (!ctx.views[tab.id] || wc.isDestroyed()) return;
+        const gecen = Date.now() - t0;
+        if (gecen > bekleMs) { sonuc = 'zaman'; break; }
+        let yukleniyor = false;
+        try { yukleniyor = !!wc.isLoading(); } catch (e) {}
+        if (yukleniyor) mesguldu = true;
         let d = null;
-        try { d = await wc.executeJavaScript(SONUC_SORGU); } catch (e) { await bekle(1500); continue; }
-        if (d && d.satir > 0 && d.hazir && !d.busy) { sonuc = 'var'; break; }
-        if (d && d.hazir && !d.busy && d.satir === 0 && d.form && String(d.marker) === String(g.baslangic)) {
-          sifir++;
-          if (sifir >= 20 && Date.now() - t0 > 10000) { sonuc = 'yok'; break; }
-        } else sifir = 0;
+        try { d = await wc.executeJavaScript(SONUC_SORGU); } catch (e) { mesguldu = true; }
+        let bekliyor = yukleniyor;
+        if (d) {
+          if (d.busy) mesguldu = true;
+          bekliyor = yukleniyor || d.busy || !d.hazir;
+          if (d.satir > 0 && !bekliyor) { sonuc = 'var'; break; }
+          // "Boş sonuç" kararı için kanıt şart: site yanıt verdi (sayfa yeniden yüklendi ya da yükleme/callback görüldü ve bitti)
+          const kanit = (g.yanitGeldi || 0) > 0 || mesguldu;
+          const bos = !bekliyor && d.satir === 0 && String(d.marker) === String(g.baslangic);
+          if (bos && kanit) {
+            sifir++;
+            if (sifir >= 3) { sonuc = d.grid ? 'yok' : 'hata'; break; }
+          } else sifir = 0;
+          if (bos && !kanit && gecen > 75000) { sonuc = 'baslamadi'; break; }   // ne yükleme ne yanıt: arama hiç başlamamış
+        }
+        durum(k, bekliyor ? `Arama sonucu bekleniyor, site henüz yanıt vermedi (${dkSn(gecen)} / en fazla ${T.aramaBeklemeDk} dk)` : 'Arama sonucu bekleniyor...');
         await bekle(1500);
       }
       if (sonuc === 'yok') {
         k.tarandi = true; g.asama = 'bitti';
-        durum(k, 'Tarandı: teklif edilecek stok bulunamadı');
+        durum(k, 'Tarandı: teklif edilecek stok bulunamadı (site yanıtı alındı, sonuç boş)');
         return;
       }
-      if (sonuc !== 'var') { hataDurumu(k, 'Arama sonucu ' + SONUC_MAX / 60000 + ' dk içinde gelmedi'); return; }
+      if (sonuc !== 'var') {
+        const sebep = { zaman: `site ${T.aramaBeklemeDk} dk yanıt vermedi`, baslamadi: 'arama başlamadı', hata: 'sonuç sayfası hata verdi' }[sonuc];
+        aramaYenile(k, tab, sebep);
+        return;
+      }
 
       k.tarandi = true;
       g.asama = 'bot';
@@ -721,7 +781,7 @@ module.exports = function (ctx) {
     return {
       tur,
       kalemler: T.kalemler.filter((k) => k.tur === tur).map((k) => Object.assign({}, k, { gorev: null, aktif: aktifMi(k), asama: (k.gorev && k.gorev.asama) || '', sekmeAcik: k.sekmeId != null && !!ctx.views[k.sekmeId] })),
-      botAyar: tur === 'sarf' ? T.botAyarSarf : T.botAyar, otoYeniden: T.otoYeniden, maxYeniden: T.maxYeniden, masaustu: app.getPath('desktop')
+      botAyar: tur === 'sarf' ? T.botAyarSarf : T.botAyar, otoYeniden: T.otoYeniden, maxYeniden: T.maxYeniden, aramaBeklemeDk: T.aramaBeklemeDk, aramaDeneme: T.aramaDeneme, masaustu: app.getPath('desktop')
     };
   });
   // Mükerrer kontrolü: aynı kalem adı engellenir, aynı jenerik adı (farklı kalem adıyla) uyarıyla sorulur
@@ -843,6 +903,8 @@ module.exports = function (ctx) {
     o = o || {};
     if (typeof o.otoYeniden === 'boolean') T.otoYeniden = o.otoYeniden;
     if (Number(o.maxYeniden) >= 0) T.maxYeniden = Math.round(Number(o.maxYeniden));
+    if (Number(o.aramaBeklemeDk) >= 1) T.aramaBeklemeDk = Math.round(Number(o.aramaBeklemeDk));
+    if (o.aramaDeneme !== undefined && o.aramaDeneme !== '' && Number(o.aramaDeneme) >= 0) T.aramaDeneme = Math.round(Number(o.aramaDeneme));
     kaydetHemen();
     return true;
   });
