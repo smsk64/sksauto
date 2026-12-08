@@ -40,7 +40,7 @@ module.exports = function (ctx) {
   }
   function yeniKalemTaslak() {
     return {
-      id: 0, tur: 'ilac', ad: '', jenerik: '', tasinir: '', miktar: '', notlar: '',
+      id: 0, tur: 'ilac', ad: '', jenerik: '', tasinir: '', barkod: '', miktar: '', notlar: '',
       tarandi: false, talepYapildi: false, durum: '', sayfa: 0, toplamSayfa: 0, teklif: 0, atlanan: 0,
       sonTeklifSayfa: 0, hastaneler: [], sonHata: '', guncel: '', yeniden: 0, ayar: {}, hataGecmisi: [], sekmeId: null, gorev: null
     };
@@ -83,10 +83,11 @@ module.exports = function (ctx) {
   // ---------------- Sayfa içinde çalışan kodlar ----------------
   const R = 'ctl00_ContentPlaceHolder1_ASPxRoundPanelMain_';
   // tur 'ilac': Jenerik adı alanı doldurulur; tur 'sarf': Malzeme adı alanı (taşınır adı) doldurulur
-  function formKodu(deger, baslangic, tur) {
-    const alanAd = tur === 'sarf' ? 'ASPxTextBoxMalzemeAdi' : 'ASPxTextBoxJenerikAdi';
-    const digerAd = tur === 'sarf' ? 'ASPxTextBoxJenerikAdi' : 'ASPxTextBoxMalzemeAdi';
-    const etiket = tur === 'sarf' ? 'malzeme adı' : 'jenerik adı';
+  // mod 'barkod': Barkod No alanı doldurulur (diğer arama alanları temizlenir); mod 'ad': yukarıdaki alan
+  function formKodu(deger, baslangic, tur, mod) {
+    const alanAd = mod === 'barkod' ? 'ASPxTextBoxBarkodNo' : (tur === 'sarf' ? 'ASPxTextBoxMalzemeAdi' : 'ASPxTextBoxJenerikAdi');
+    const digerAd = ['ASPxTextBoxJenerikAdi', 'ASPxTextBoxMalzemeAdi', 'ASPxTextBoxBarkodNo'].filter((a) => a !== alanAd);
+    const etiket = mod === 'barkod' ? 'barkod no' : (tur === 'sarf' ? 'malzeme adı' : 'jenerik adı');
     return `(async function(){
       var R=${JSON.stringify(R)}, JEN=${JSON.stringify(deger)}, BAS=${JSON.stringify(String(baslangic))}, ALAN=${JSON.stringify(alanAd)}, DIGER=${JSON.stringify(digerAd)}, TUR=${JSON.stringify(tur === 'sarf' ? 'sarf' : 'ilac')};
       var bekle=function(ms){return new Promise(function(r){setTimeout(r,ms);});};
@@ -146,11 +147,13 @@ module.exports = function (ctx) {
       jIn.dispatchEvent(new Event('change',{bubbles:true}));
       jIn.blur();
       // Diğer arama alanında eski değer kalmasın (jenerik <-> malzeme adı)
-      var dIn=document.getElementById(R+DIGER+'_I');
-      if(dIn&&dIn.value){
-        try{var dt=ctl(DIGER);if(dt&&dt.SetText)dt.SetText('');}catch(e){}
-        setter.call(dIn,'');dIn.dispatchEvent(new Event('input',{bubbles:true}));dIn.dispatchEvent(new Event('change',{bubbles:true}));
-      }
+      DIGER.forEach(function(ad){
+        var dIn=document.getElementById(R+ad+'_I');
+        if(dIn&&dIn.value){
+          try{var dt=ctl(ad);if(dt&&dt.SetText)dt.SetText('');}catch(e){}
+          setter.call(dIn,'');dIn.dispatchEvent(new Event('input',{bubbles:true}));dIn.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+      });
       await bekle(500);
       sonuc.jenerik=jIn.value;
       if(norm(sonuc.il)!=='TÜRKİYE'){sonuc.adim='il TÜRKİYE seçilemedi ('+sonuc.il+')';return sonuc;}
@@ -181,15 +184,18 @@ module.exports = function (ctx) {
     return { asama: 'form', hedef: Math.max(1, hedef || 1), yonlendirme: 0, formDeneme: 0, baslangic: Date.now() };
   }
   const aranan = (k) => (k.tur === 'sarf' ? str(k.tasinir) : str(k.jenerik));   // arama kutusuna yazılacak değer
+  const barkodluMu = (k) => !!str(k.barkod);
+  // Barkod girilmişse barkodla, değilse ad alanıyla aranır
+  const aramaDegeri = (k) => (barkodluMu(k) ? str(k.barkod) : aranan(k));
   const turEtiket = (k) => (k.tur === 'sarf' ? 'Sarf' : 'İlaç');
   const alanEtiket = (k) => (k.tur === 'sarf' ? 'taşınır adı (Malzeme adı)' : 'jenerik adı');
-  const sekmeAdi = (k) => str(k.ad) || aranan(k) || 'Kalem ' + k.id;
+  const sekmeAdi = (k) => str(k.ad) || aranan(k) || str(k.barkod) || 'Kalem ' + k.id;
   function durum(k, m) { k.durum = m; k.guncel = simdiYazi(); kaydet(); }
 
   async function ara(id, devam) {
     const k = kalem(id);
     if (!k) return { ok: false, hata: 'Kalem bulunamadı' };
-    if (!aranan(k)) return { ok: false, hata: k.tur === 'sarf' ? 'Önce taşınır adını (Malzeme adı) yaz' : 'Önce jenerik adını yaz' };
+    if (!aramaDegeri(k)) return { ok: false, hata: k.tur === 'sarf' ? 'Önce taşınır adını (Malzeme adı) ya da barkodu yaz' : 'Önce jenerik adını ya da barkodu yaz' };
     const cfg = ctx.getCfg();
     const hedef = devam ? Math.max(1, k.sayfa || 1) : 1;
     if (!devam) {
@@ -226,7 +232,7 @@ module.exports = function (ctx) {
     ctx.cfgKaydet(); ctx.layout(); ctx.push();
     const w = ctx.getWin();
     if (w && !w.isDestroyed()) { w.show(); w.focus(); }
-    ctx.dlog(tab.id, 'TAKİP', `"${k.ad}" araması başlatıldı (${turEtiket(k)} - ${alanEtiket(k)}: ${aranan(k)}, hedef sayfa ${hedef})`);
+    ctx.dlog(tab.id, 'TAKİP', `"${k.ad}" araması başlatıldı (${turEtiket(k)} - ${barkodluMu(k) ? 'barkod' : alanEtiket(k)}: ${aramaDegeri(k)}, hedef sayfa ${hedef})`);
     return { ok: true };
   }
 
@@ -286,10 +292,10 @@ module.exports = function (ctx) {
       }
       g.formDeneme++;
       if (g.formDeneme > 10) { hataDurumu(k, 'Form doldurulamadı (10 deneme)'); return; }
-      durum(k, `Form dolduruluyor (${k.tur === 'sarf' ? 'Sarf, il: TÜRKİYE, malzeme adı' : 'İlaç, il: TÜRKİYE, jenerik'}: ${aranan(k)})...`);
+      durum(k, `Form dolduruluyor (${k.tur === 'sarf' ? 'Sarf' : 'İlaç'}, il: TÜRKİYE, ${barkodluMu(k) ? 'barkod' : (k.tur === 'sarf' ? 'malzeme adı' : 'jenerik')}: ${aramaDegeri(k)})...`);
       await bekle(1500);       // DevExpress kontrollerinin hazır olması için
       let s = null;
-      try { s = await wc.executeJavaScript(formKodu(aranan(k), g.baslangic, k.tur)); }
+      try { s = await wc.executeJavaScript(formKodu(aramaDegeri(k), g.baslangic, k.tur, barkodluMu(k) ? 'barkod' : 'ad')); }
       catch (e) {
         // Sayfa yeniden yüklenmiş olabilir; yeni yüklemede tekrar denenecek
         ctx.dlog(tab.id, 'TAKİP', 'form betiği kesildi: ' + ctx.kisalt(e && e.message));
@@ -471,7 +477,7 @@ module.exports = function (ctx) {
       const baslik = [
         '=== STOK OTO HATA RAPORU ===',
         k ? `ARANAN KALEM: ${k.ad || '-'}` : `SEKME: ${ad}`,
-        k ? `Tür: ${turEtiket(k)} | ${k.tur === 'sarf' ? 'Taşınır adı (Malzeme adı)' : 'Jenerik adı'}: ${aranan(k) || '-'} | İstenen miktar: ${k.miktar || '-'}` : '',
+        k ? `Tür: ${turEtiket(k)} | ${barkodluMu(k) ? 'Barkod No (barkodla aranıyor)' : (k.tur === 'sarf' ? 'Taşınır adı (Malzeme adı)' : 'Jenerik adı')}: ${aramaDegeri(k) || '-'} | İstenen miktar: ${k.miktar || '-'}` : '',
         k ? `Bot ayarları: ${ayarYazi}` : '',
         'Son güncelleme: ' + simdiYazi(),
         '',
@@ -510,11 +516,13 @@ module.exports = function (ctx) {
   async function excelAl(tur, pen) {
     tur = tur === 'sarf' ? 'sarf' : 'ilac';
     const liste = T.kalemler.filter((k) => k.tur === tur);
-    const ihtiyac = [['KALEM ADI', 'JENERİK ADI', 'TAŞINIR ADI', 'İHTİYAÇ MİKTARI']];
-    liste.forEach((k) => ihtiyac.push([k.ad, str(k.jenerik), str(k.tasinir), sayiMi(k.miktar)]));
-    const durumSat = [['No', 'Kalem Adı', 'Aranan (' + (tur === 'sarf' ? 'Taşınır / Malzeme adı' : 'Jenerik adı') + ')', 'Miktar', 'Stok Koordinasyon Tarandı', 'Talep Yapıldı', 'Sayfa', 'Teklif Sayısı', 'Atlanan', 'Son Teklif Sayfası', 'Durum', 'Son Hata', 'Son Güncelleme']];
+    // Şablon 4 sütundur; barkodu olan kalem varsa 5. sütun olarak BARKOD NO eklenir (yoksa şablon birebir aynı kalır)
+    const barkodlu = liste.some((k) => str(k.barkod));
+    const ihtiyac = [['KALEM ADI', 'JENERİK ADI', 'TAŞINIR ADI', 'İHTİYAÇ MİKTARI'].concat(barkodlu ? ['BARKOD NO'] : [])];
+    liste.forEach((k) => ihtiyac.push([k.ad, str(k.jenerik), str(k.tasinir), sayiMi(k.miktar)].concat(barkodlu ? [str(k.barkod)] : [])));
+    const durumSat = [['No', 'Kalem Adı', 'Aranan (' + (tur === 'sarf' ? 'Taşınır / Malzeme adı' : 'Jenerik adı') + ')', 'Barkod', 'Miktar', 'Stok Koordinasyon Tarandı', 'Talep Yapıldı', 'Sayfa', 'Teklif Sayısı', 'Atlanan', 'Son Teklif Sayfası', 'Durum', 'Son Hata', 'Son Güncelleme']];
     liste.forEach((k, i) => durumSat.push([
-      i + 1, k.ad, aranan(k), sayiMi(k.miktar), k.tarandi ? '✓' : '', k.talepYapildi ? '✓' : '',
+      i + 1, k.ad, aranan(k), str(k.barkod), sayiMi(k.miktar), k.tarandi ? '✓' : '', k.talepYapildi ? '✓' : '',
       k.toplamSayfa ? `${k.sayfa}/${k.toplamSayfa}` : '', k.teklif, k.atlanan, k.sonTeklifSayfa || '', k.durum, k.sonHata, k.guncel
     ]));
     const d = new Date();
@@ -527,8 +535,8 @@ module.exports = function (ctx) {
     if (r.canceled || !r.filePath) return { ok: false, iptal: true };
     try {
       fs.writeFileSync(r.filePath, ctx.xlsxOlustur([
-        { ad: 'Stok İhtiyaç', satirlar: ihtiyac, genislik: [36, 30, 30, 18] },
-        { ad: 'Takip Durumu', satirlar: durumSat, genislik: [5, 28, 34, 10, 16, 14, 10, 12, 10, 14, 44, 44, 20] }
+        { ad: 'Stok İhtiyaç', satirlar: ihtiyac, genislik: [36, 30, 30, 18].concat(barkodlu ? [22] : []) },
+        { ad: 'Takip Durumu', satirlar: durumSat, genislik: [5, 28, 34, 18, 10, 16, 14, 10, 12, 10, 14, 44, 44, 20] }
       ]));
       try { shell.showItemInFolder(r.filePath); } catch (e) {}
       return { ok: true, yol: r.filePath };
@@ -568,7 +576,7 @@ module.exports = function (ctx) {
     try { tablo = ctx.xlsxOku(fs.readFileSync(r.filePaths[0])); } catch (e) { return { ok: false, hata: 'Excel okunamadı: ' + e.message }; }
     const satirlar = tablo.satirlar;
     let bas = satirlar.findIndex((s) => (s || []).some((c) => N(c) === 'KALEM ADI'));
-    const kol = { ad: 0, jenerik: 1, tasinir: 2, miktar: 3 };
+    const kol = { ad: 0, jenerik: 1, tasinir: 2, miktar: 3, barkod: -1 };
     if (bas >= 0) {
       satirlar[bas].forEach((c, i) => {
         const n = N(c);
@@ -576,6 +584,7 @@ module.exports = function (ctx) {
         else if (n === 'JENERİK ADI') kol.jenerik = i;
         else if (n === 'TAŞINIR ADI') kol.tasinir = i;
         else if (n.includes('MİKTAR')) kol.miktar = i;
+        else if (n === 'BARKOD NO' || n === 'BARKOD') kol.barkod = i;
       });
     } else bas = 0;
     const yeniler = [];
@@ -583,11 +592,12 @@ module.exports = function (ctx) {
       s = s || [];
       const jen = str(s[kol.jenerik]), tas = str(s[kol.tasinir]);
       // İlaç listesinde arama anahtarı JENERİK ADI, sarf listesinde TAŞINIR ADI (boşsa diğeri yedek olarak kullanılır)
-      const o = { ad: str(s[kol.ad]), jenerik: jen, tasinir: tas, miktar: miktarMetni(s[kol.miktar]) };
+      const bar = kol.barkod >= 0 ? miktarMetni(s[kol.barkod]) : '';
+      const o = { ad: str(s[kol.ad]), jenerik: jen, tasinir: tas, miktar: miktarMetni(s[kol.miktar]), barkod: bar };
       if (tur === 'sarf' && !o.tasinir) o.tasinir = jen;
       if (tur === 'ilac' && !o.jenerik) o.jenerik = tas;
-      if (!o.ad && !o.jenerik && !o.tasinir && !o.miktar) return;
-      if (!o.ad) o.ad = tur === 'sarf' ? o.tasinir : o.jenerik;
+      if (!o.ad && !o.jenerik && !o.tasinir && !o.miktar && !o.barkod) return;
+      if (!o.ad) o.ad = (tur === 'sarf' ? o.tasinir : o.jenerik) || o.barkod;
       yeniler.push(o);
     });
     if (!yeniler.length) return { ok: false, hata: 'Dosyada içe aktarılacak satır bulunamadı (başlıklar: KALEM ADI, JENERİK ADI, TAŞINIR ADI, İHTİYAÇ MİKTARI)' };
@@ -608,6 +618,7 @@ module.exports = function (ctx) {
       if (var_) {
         if (o.jenerik) var_.jenerik = o.jenerik;
         if (o.tasinir) var_.tasinir = o.tasinir;
+        if (o.barkod) var_.barkod = o.barkod;
         if (o.miktar !== '') var_.miktar = o.miktar;
         guncellenen++;
       } else {
@@ -718,18 +729,22 @@ module.exports = function (ctx) {
   ipcMain.handle('takip:ekle', (e, o, zorla, tur) => {
     o = o || {};
     tur = tur === 'sarf' ? 'sarf' : 'ilac';
-    const ad = str(o.ad), jen = str(o.jenerik), tas = str(o.tasinir);
+    const ad = str(o.ad), jen = str(o.jenerik), tas = str(o.tasinir), bar = str(o.barkod);
     const anahtar = tur === 'sarf' ? tas : jen;   // aramada kullanılacak değer
     const ayniTur = T.kalemler.filter((k) => k.tur === tur);
     if (ad) {
       const ayni = ayniTur.find((k) => katla(k.ad) === katla(ad));
       if (ayni) return { ok: false, cesit: 'ad', id: ayni.id, ad: ayni.ad };
     }
+    if (bar) {
+      const ayni = ayniTur.find((k) => katla(k.barkod) === katla(bar));
+      if (ayni) return { ok: false, cesit: 'barkod', id: ayni.id, ad: ayni.ad };
+    }
     if (anahtar && !zorla) {
       const ayni = ayniTur.find((k) => katla(aranan(k)) === katla(anahtar));
       if (ayni) return { ok: false, cesit: 'anahtar', id: ayni.id, ad: ayni.ad };
     }
-    const k = Object.assign(yeniKalemTaslak(), { id: ++T.sonId, tur, ad: ad || anahtar, jenerik: jen, tasinir: tas, miktar: str(o.miktar) });
+    const k = Object.assign(yeniKalemTaslak(), { id: ++T.sonId, tur, ad: ad || anahtar || bar, jenerik: jen, tasinir: tas, barkod: bar, miktar: str(o.miktar) });
     T.kalemler.push(k);
     kaydetHemen();
     return { ok: true, id: k.id };
@@ -737,7 +752,7 @@ module.exports = function (ctx) {
   ipcMain.handle('takip:guncelle', (e, id, alan, deger) => {
     const k = kalem(id);
     if (!k) return false;
-    if (['ad', 'jenerik', 'tasinir', 'miktar', 'notlar'].includes(alan)) {
+    if (['ad', 'jenerik', 'tasinir', 'barkod', 'miktar', 'notlar'].includes(alan)) {
       k[alan] = str(deger);
       if (alan === 'ad' && k.sekmeId != null) {
         const t = ctx.tabBul(k.sekmeId);
