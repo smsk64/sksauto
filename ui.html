@@ -71,7 +71,8 @@
   </div>
   <span class="ayrac"></span>
   <button class="btn pri" id="simdi" title="Kayıtlı bilgilerle giriş yap">Şimdi gir</button>
-  <button class="btn" id="takip" title="Takip ekranı: kalemler, otomatik arama, Excel, yedek">Takip</button>
+  <button class="btn" id="takipIlac" title="İlaç takip ekranı: jenerik adıyla otomatik arama, Excel, yedek">İlaç Takip</button>
+  <button class="btn" id="takipSarf" title="Sarf takip ekranı: taşınır adıyla (Malzeme adı) otomatik arama, Excel, yedek">Sarf Takip</button>
   <button class="ib" id="ayarlar" title="Ayarlar">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
@@ -177,7 +178,8 @@ $('pc').onclick = () => { const a = aktif(); if (a) api.gonder('zoom1', a.id); }
 $('zhepsi').onclick = () => { const a = aktif(); if (a) api.gonder('zoomhepsi', a.id); };
 
 $('ayarlar').onclick = () => api.gonder('ayarlar');
-$('takip').onclick = () => api.gonder('takip');
+$('takipIlac').onclick = () => api.gonder('takip', 'ilac');
+$('takipSarf').onclick = () => api.gonder('takip', 'sarf');
 $('editor').onclick = () => api.gonder('editor');
 $('debug').onclick = () => api.gonder('debug');
 
