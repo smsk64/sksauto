@@ -32,10 +32,26 @@
   .in{height:24px;border:1px solid #d0d5dd;border-radius:6px;padding:0 7px;font:inherit;color:var(--ink);background:#fff;outline:none;min-width:0}
   .in:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,91,253,.15)}
   .sn{width:60px;text-align:right}
-  .cift{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  #ekleForm{flex:1;min-width:460px;display:grid;grid-template-columns:1.1fr 1.8fr 1fr 80px auto;gap:6px;align-items:center}
-  .arama{display:flex;align-items:center;gap:6px;min-width:260px;flex:0 1 340px}
-  .arama .in{flex:1}
+  .kartBas{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;margin-bottom:8px}
+  .kartBas b{font-size:12.5px}
+  .oka{color:var(--mut);display:inline-block;width:10px}
+  #ekleForm{display:grid;grid-template-columns:1.1fr 1.6fr 1.3fr 84px auto;gap:8px;align-items:start}
+  .alan>span{display:block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
+  .alan .in{width:100%;height:28px}
+  #barKutu{display:flex;flex-direction:column;gap:5px}
+  .barSatir{display:flex;gap:5px;align-items:center}
+  .barSatir .in{flex:1;font-variant-numeric:tabular-nums}
+  .ipucu{font-size:11px;color:var(--mut);margin-top:7px;line-height:1.4}
+  .arac{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:11.5px;color:var(--mut);flex-wrap:wrap}
+  .arac .arama{display:flex;align-items:center;gap:6px;flex:0 1 380px;min-width:240px}
+  .arac .arama .in{flex:1}
+  .ayr{width:1px;height:18px;background:var(--line)}
+  .ozet{font-size:11.5px;color:var(--mut)}.ozet b{color:var(--ink)}
+  tr[data-id]:hover td{background:#fafbff}
+  tr.st-cal td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+  tr.st-hat td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+  tr.st-tam td:first-child{box-shadow:inset 3px 0 0 var(--grn)}
+  tr.st-uyar td:first-child{box-shadow:inset 3px 0 0 #f59e0b}
   #say{color:var(--mut);font-size:11px;white-space:nowrap;min-width:38px;text-align:right}
   tr.eslesen td{box-shadow:inset 0 0 0 9999px rgba(251,191,36,.12)}
   main{flex:1;overflow:auto;padding:0 12px 12px}
@@ -71,8 +87,7 @@
   .oz{background:#eef2ff!important;border-color:#c7d2fe!important;color:var(--acc)!important}
   tr.ayarsatir td{background:#fafbfc;padding:6px 10px}
   .bos{padding:26px;text-align:center;color:var(--mut)}
-  .toplu{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:11.5px;color:var(--mut)}
-  .toplu .b{height:24px}
+  .arac .b{height:24px}
   .b.sil{background:#fff;color:var(--red);border:1px solid #f3c4c6}.b.sil:hover{background:#fff1f1}
   .b.sil:disabled{opacity:.45;cursor:default;background:#fff}
   td.c input.sec{accent-color:var(--acc)}
@@ -107,27 +122,35 @@
   <div style="color:var(--mut);font-size:11px;margin-top:6px">Arama yapılınca bot bu değerlerle otomatik doldurulup başlatılır. Her kalem için satırdaki Min / Max alanlarına ve ⚙ düğmesine (yüzde dahil) ayrı değer yazabilirsin; boş bırakılan alan bu varsayılanı kullanır.</div>
 </div>
 
-<div class="kart cift">
-  <div id="ekleForm">
-    <input class="in" id="nAd" placeholder="Kalem adı (ör. Dopadren)">
-    <input class="in" id="nJen" placeholder="">
-    <input class="in" id="nBar" placeholder="Barkod (isteğe bağlı)">
-    <input class="in" id="nMik" placeholder="Miktar">
-    <button class="b p" id="ekle">Ekle</button>
-  </div>
-  <div class="arama">
-    <input class="in" id="ara" type="text" placeholder="Listede ara: kalem, ad, miktar, durum (Ctrl+F)" spellcheck="false">
-    <span id="say"></span>
-    <button class="b l" id="araTemiz" title="Aramayı temizle (Esc)">✕</button>
+<div class="kart" id="ekleKart">
+  <div class="kartBas" id="ekleBas" title="Küçült / büyüt"><span class="oka" id="ekleOk">▾</span><b>Yeni kalem</b></div>
+  <div id="ekleGovde">
+    <div id="ekleForm">
+      <label class="alan"><span>Kalem adı</span><input class="in" id="nAd" placeholder="ör. Dopadren"></label>
+      <label class="alan"><span id="nJenEtiket">Jenerik adı</span><input class="in" id="nJen" placeholder=""></label>
+      <div class="alan"><span id="nBarEtiket">Barkod</span>
+        <div id="barKutu"><div class="barSatir"><input class="in barkodIn" id="nBar" placeholder="Barkod (isteğe bağlı)" spellcheck="false"><button class="b l mini ikon" id="barEkle" type="button" title="Bir barkod daha ekle (her barkod ayrı kalem olur)">+</button></div></div>
+      </div>
+      <label class="alan"><span>Miktar</span><input class="in" id="nMik" placeholder="-"></label>
+      <div class="alan"><span>&nbsp;</span><button class="b p" id="ekle">Ekle</button></div>
+    </div>
+    <div class="ipucu" id="barIpucu" style="display:none"></div>
   </div>
 </div>
 
 <main>
-  <div class="toplu">
-    <span id="secSay">Seçili: 0</span>
+  <div class="arac">
+    <div class="arama">
+      <input class="in" id="ara" type="text" placeholder="Listede ara: kalem, ad, barkod, miktar, durum (Ctrl+F)" spellcheck="false">
+      <span id="say"></span>
+      <button class="b l" id="araTemiz" title="Aramayı temizle (Esc)">✕</button>
+    </div>
+    <span class="ayr"></span>
+    <span id="secSay" title="Satır başındaki kutularla kalem seçip topluca silebilirsin">Seçili: 0</span>
     <button class="b sil" id="secSil" disabled>Seçilileri sil</button>
     <button class="b sil" id="hepsiSil">Tümünü sil</button>
-    <span style="color:#98a2b3">Satır başındaki kutularla kalem seçip topluca silebilirsin.</span>
+    <span style="flex:1"></span>
+    <span id="ozet" class="ozet"></span>
   </div>
   <table>
     <colgroup>
@@ -164,6 +187,10 @@ document.documentElement.style.setProperty('--tur', TUR === 'sarf' ? '#0f766e' :
 $('baslik').textContent = (TUR === 'sarf' ? 'Sarf' : 'İlaç') + ' Takip';
 $('thAlan').textContent = ALAN_ETIKET;
 $('nJen').placeholder = ALAN_IPUCU;
+$('nJenEtiket').textContent = ALAN_ETIKET;
+const SARF = TUR === 'sarf';
+$('barEkle').style.display = SARF ? '' : 'none';
+if (SARF) $('nBarEtiket').textContent = 'Barkod (birden fazla için +)';
 
 // Uygulama içi onay kutusu (yerel confirm() kullanılmaz: kapanınca sayfadaki giriş kutuları kilitleniyordu)
 let mdlSonuc = null, mdlOnceki = null;
@@ -341,6 +368,8 @@ function ciz(zorla) {
     d.firstChild.textContent = k.durum || '';
     d.title = (k.durum || '') + (k.sonHata ? '\nSon hata: ' + k.sonHata : '');
     d.className = 'drm ' + asamaSinif(k);
+    ['cal', 'hat', 'tam', 'uyar'].forEach((c) => tr.classList.remove('st-' + c));
+    const stn = asamaSinif(k); if (stn) tr.classList.add('st-' + stn);
     tr.querySelector('.act1').innerHTML = butonlar1(k);
     tr.querySelector('.act2').innerHTML = butonlar2(k);
     tr.querySelector('[data-f="tarandi"]').checked = !!k.tarandi;
@@ -356,6 +385,13 @@ function ciz(zorla) {
     });
   });
   aramaUygula();
+  ozetGuncelle();
+}
+function ozetGuncelle() {
+  if (!S) return;
+  const t = S.kalemler.length, c = S.kalemler.filter((k) => k.aktif).length, tam = S.kalemler.filter((k) => k.talepYapildi).length;
+  const hat = S.kalemler.filter((k) => !k.aktif && /^Hata|hata/.test(k.durum || '')).length;
+  $('ozet').innerHTML = '<b>' + t + '</b> kalem · <b>' + c + '</b> çalışıyor · <b>' + tam + '</b> tamamlandı' + (hat ? ' · <span style="color:var(--red)"><b>' + hat + '</b> hata</span>' : '');
 }
 
 async function yukleVeri(zorla) {
@@ -459,9 +495,90 @@ $('govde').addEventListener('click', async (e) => {
   }
 });
 
+// ---- çoklu barkod girişi (Sarf) ----
+const barkodInputlari = () => [...document.querySelectorAll('#barKutu .barkodIn')];
+function barkodlariTopla() { return [...new Set(barkodInputlari().map((i) => i.value.trim()).filter(Boolean))]; }
+function barSay() {
+  const n = barkodlariTopla().length;
+  $('ekle').textContent = n > 1 ? 'Ekle (' + n + ')' : 'Ekle';
+  const ip = $('barIpucu');
+  if (SARF && n > 1) {
+    const taban = ($('nAd').value.trim() || $('nJen').value.trim() || 'Barkod');
+    ip.style.display = 'block';
+    ip.textContent = n + ' barkod girildi: her biri ayrı kalem olarak eklenecek (' + taban + ' 1, ' + taban + ' 2 ... ' + taban + ' ' + n + '). Taşınır adı boş bırakılır, arama barkodla yapılır.';
+  } else ip.style.display = 'none';
+}
+function barkodSatiriEkle(deger) {
+  const satir = document.createElement('div');
+  satir.className = 'barSatir';
+  satir.innerHTML = '<input class="in barkodIn" placeholder="Barkod" spellcheck="false"><button class="b l mini ikon" type="button" title="Bu barkodu kaldır">−</button>';
+  $('barKutu').appendChild(satir);
+  const inp = satir.querySelector('input');
+  if (deger) inp.value = deger;
+  inp.addEventListener('input', barSay);
+  inp.addEventListener('keydown', barEnter);
+  inp.addEventListener('paste', barYapistir);
+  satir.querySelector('button').onclick = () => { satir.remove(); barSay(); const g = barkodInputlari(); (g[g.length - 1] || $('nBar')).focus(); };
+  return inp;
+}
+// Enter: barkod okuyucu / klavye ile sıradaki kutuya geç; boş son kutuda Enter = Ekle
+function barEnter(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (!SARF) { $('ekle').click(); return; }
+  const g = barkodInputlari(), bu = e.target, i = g.indexOf(bu), son = i === g.length - 1;
+  if (!bu.value.trim()) { if (son) $('ekle').click(); else g[i + 1].focus(); return; }
+  if (son) barkodSatiriEkle().focus(); else g[i + 1].focus();
+  barSay();
+}
+// Yapıştırma: satır / virgül / noktalı virgül / boşlukla ayrılmış çok barkodu ayrı kutulara böl
+function barYapistir(e) {
+  if (!SARF) return;
+  const metin = (e.clipboardData && e.clipboardData.getData('text')) || '';
+  const parcalar = metin.split(/[\r\n,;\t ]+/).map((x) => x.trim()).filter(Boolean);
+  if (parcalar.length < 2) return;
+  e.preventDefault();
+  let hedef = e.target;
+  hedef.value = parcalar[0];
+  parcalar.slice(1).forEach((p) => { hedef = barkodSatiriEkle(p); });
+  barSay();
+  hedef.focus();
+}
+$('barEkle').onclick = () => { if (SARF) { barkodSatiriEkle().focus(); barSay(); } };
+$('nBar').addEventListener('input', barSay);
+$('nBar').addEventListener('keydown', barEnter);
+$('nBar').addEventListener('paste', barYapistir);
+$('nAd').addEventListener('input', barSay);
+$('nJen').addEventListener('input', barSay);
+function ekleFormunuTemizle() {
+  ['nAd', 'nJen', 'nMik'].forEach((i) => { $(i).value = ''; });
+  barkodInputlari().forEach((i, n) => { if (n === 0) i.value = ''; else i.closest('.barSatir').remove(); });
+  $('ara').value = '';
+  barSay();
+}
+
 $('ekle').onclick = async () => {
-  const ad = $('nAd').value.trim(), deger = $('nJen').value.trim(), barkod = $('nBar').value.trim();
+  const ad = $('nAd').value.trim(), deger = $('nJen').value.trim();
+  const barkodlar = barkodlariTopla();
+  const barkod = barkodlar[0] || '';
   if (!ad && !deger && !barkod) { mesaj('Kalem adı, ' + ALAN_ETIKET.toLowerCase() + ' veya barkod yaz.', 'hata'); return; }
+
+  // Sarf: birden fazla barkod -> her biri ayrı kalem (numaralı adlarla)
+  if (SARF && barkodlar.length > 1) {
+    const t = await api.al('takip:ekleToplu', { ad, tasinir: deger, barkodlar, miktar: $('nMik').value }, TUR);
+    if (!t.ok) {
+      if (t.atlanan && t.atlanan.length) $('ara').value = t.atlanan[0].barkod;
+      await yukleVeri(true);
+      mesaj((t.hata || 'Eklenemedi') + (t.atlanan && t.atlanan.length ? ': ' + t.atlanan.map((x) => x.barkod + ' → ' + x.ad).slice(0, 3).join(', ') : '') + '.', 'hata');
+      return;
+    }
+    ekleFormunuTemizle();
+    mesaj(t.eklenen + ' kalem eklendi (' + t.adlar[0] + (t.adlar.length > 1 ? ' … ' + t.adlar[t.adlar.length - 1] : '') + ').' + (t.atlanan.length ? ' ' + t.atlanan.length + ' barkod zaten kayıtlı olduğu için atlandı.' : ''), 'ok');
+    yukleVeri(true);
+    $('nBar').focus();
+    return;
+  }
+
   const o = { ad: ad || deger || barkod, miktar: $('nMik').value, barkod };
   o[ALAN] = deger;
   let r = await api.al('takip:ekle', o, false, TUR);
@@ -484,13 +601,21 @@ $('ekle').onclick = async () => {
     r = await api.al('takip:ekle', o, true, TUR);
   }
   if (!r.ok) { mesaj('Eklenemedi.', 'hata'); return; }
-  ['nAd', 'nJen', 'nBar', 'nMik'].forEach((i) => { $(i).value = ''; });
-  $('ara').value = '';
+  ekleFormunuTemizle();
   mesaj('Kalem eklendi.', 'ok');
   yukleVeri(true);
   $('nAd').focus();
 };
-document.querySelectorAll('#ekleForm input').forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') $('ekle').click(); }; });
+document.querySelectorAll('#ekleForm input:not(.barkodIn)').forEach((i) => { i.onkeydown = (e) => { if (e.key === 'Enter') $('ekle').click(); }; });
+
+// Yeni kalem kartını küçült / büyüt
+(function () {
+  let kapali = false;
+  try { kapali = localStorage.getItem('takip_ekle_kapali') === '1'; } catch (e) {}
+  const uygula = () => { $('ekleGovde').style.display = kapali ? 'none' : ''; $('ekleOk').textContent = kapali ? '▸' : '▾'; };
+  uygula();
+  $('ekleBas').onclick = () => { kapali = !kapali; try { localStorage.setItem('takip_ekle_kapali', kapali ? '1' : '0'); } catch (e) {} uygula(); };
+})();
 
 $('bayarBtn').onclick = () => {
   const a = $('botKart').style.display !== 'block';
