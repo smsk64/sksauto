@@ -809,6 +809,41 @@ module.exports = function (ctx) {
     kaydetHemen();
     return { ok: true, id: k.id };
   });
+  // Sarf: birden çok barkodu tek seferde ekle. Her barkod ayrı kalem olur; adlar numaralanır ("Sütür 1", "Sütür 2"...).
+  // Çok barkodda taşınır/jenerik adı boş bırakılır (aynı isim engeline takılmasın), arama barkodla yapılır.
+  ipcMain.handle('takip:ekleToplu', (e, o, tur) => {
+    o = o || {};
+    tur = tur === 'sarf' ? 'sarf' : 'ilac';
+    const liste = [...new Set((Array.isArray(o.barkodlar) ? o.barkodlar : []).map(str).filter(Boolean))];
+    if (!liste.length) return { ok: false, hata: 'Barkod girilmedi' };
+    const ayniTur = T.kalemler.filter((k) => k.tur === tur);
+    const atlanan = [], yeni = [];
+    liste.forEach((b) => {
+      const v = ayniTur.find((k) => katla(k.barkod) === katla(b));
+      if (v) atlanan.push({ barkod: b, ad: v.ad }); else yeni.push(b);
+    });
+    if (!yeni.length) return { ok: false, hata: 'Girilen barkodların hepsi zaten kayıtlı', atlanan };
+    const taban = str(o.ad) || str(o.tasinir) || str(o.jenerik);
+    const adlar = [];
+    if (liste.length === 1) {
+      adlar.push(taban || yeni[0]);
+    } else {
+      const baz = taban || 'Barkod';
+      const mevcut = new Set(ayniTur.map((k) => katla(k.ad)));
+      const re = new RegExp('^' + katla(baz).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)$');
+      let n = 0;
+      ayniTur.forEach((k) => { const m = katla(k.ad).match(re); if (m) n = Math.max(n, Number(m[1])); });
+      yeni.forEach(() => {
+        n++;
+        while (mevcut.has(katla(baz + ' ' + n))) n++;
+        adlar.push(baz + ' ' + n);
+        mevcut.add(katla(baz + ' ' + n));
+      });
+    }
+    yeni.forEach((b, i) => T.kalemler.push(Object.assign(yeniKalemTaslak(), { id: ++T.sonId, tur, ad: adlar[i], barkod: b, miktar: str(o.miktar) })));
+    kaydetHemen();
+    return { ok: true, eklenen: yeni.length, adlar, atlanan };
+  });
   ipcMain.handle('takip:guncelle', (e, id, alan, deger) => {
     const k = kalem(id);
     if (!k) return false;
